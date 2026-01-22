@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>الرئيسية - الأدمين</title>
+    <style>
+        :root { --primary: #4a90e2; --danger: #e74c3c; --success: #2ecc71; --warning: #f1c40f; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #eef2f3; margin: 0; padding: 20px; }
+        .container { max-width: 1200px; margin: auto; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 25px; }
+        
+        h2, h3 { color: #333; border-bottom: 2px solid var(--primary); padding-bottom: 10px; display: inline-block; }
+        
+        /* تنسيق النموذج */
+        .form-group { margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
+        input { padding: 12px; border: 1px solid #ddd; border-radius: 8px; flex: 1; min-width: 200px; }
+        .btn-add { background: var(--success); color: white; border: none; padding: 12px 25px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        
+        /* تنسيق الجدول */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; overflow: hidden; border-radius: 10px; }
+        th, td { padding: 15px; text-align: center; border-bottom: 1px solid #eee; }
+        th { background: var(--primary); color: white; font-weight: 600; }
+        tr:hover { background-color: #f9f9f9; }
+
+        /* تسميات الحصص */
+        .session-tag { 
+            display: inline-block; background: #f0f4f8; color: #334e68; 
+            padding: 6px 10px; border-radius: 6px; font-size: 11px; 
+            margin: 3px; border: 1px solid #d1d9e1; text-align: right; line-height: 1.4;
+        }
+
+        /* زر الحذف */
+        .btn-delete { 
+            background: var(--danger); color: white; border: none; 
+            padding: 8px 15px; border-radius: 6px; cursor: pointer; 
+            font-size: 13px; transition: 0.2s;
+        }
+        .btn-delete:hover { background: #c0392b; transform: scale(1.05); }
+
+        /* نمط عداد الحصص القابل للتعديل */
+        .editable-count {
+            background: #eef2f3;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            border: 1px dashed var(--primary);
+            color: var(--primary);
+            font-weight: bold;
+        }
+        .editable-count:hover { background: #dce4e8; }
+
+        .empty-msg { padding: 40px; color: #888; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="card">
+            <h3>➕ إضافة طالب جديد للمنظومة</h3>
+            <div class="form-group">
+                <input type="text" id="studentName" placeholder="اسم الطالب الثلاثي">
+                <input type="text" id="studentPass" placeholder="تعيين الرقم السري">
+                <input type="text" id="studentcool" placeholder="تعيين رقم الهاتف">
+                <button class="btn-add" onclick="addNewStudent()">إعتماد الطالب</button>
+            </div>
+        </div>
+
+        <div class="card" style="overflow-x: auto;">
+            <h3>📋 طلاب تايبينج صفحة استاذ سيد ابوبكر</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>الاسم</th>
+                        <th>الرقم السري</th>
+                        <th>إجمالي الحصص (اضغط للتعديل)</th>
+                        <th>تفاصيل الحضور (اليوم/التاريخ/الوقت)</th>
+                        <th>رقم الهاتف</th>
+                        <th>إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="studentTableBody">
+                </tbody>
+            </table>
+            <div id="noData" class="empty-msg" style="display: none; text-align: center;">لا يوجد طلاب مسجلين حالياً..</div>
+        </div>
+    </div>
+
+    <script>
+        function addNewStudent() {
+            const name = document.getElementById('studentName').value.trim();
+            const pass = document.getElementById('studentPass').value.trim();
+            const cool = document.getElementById('studentcool').value.trim();
+
+            if (!name || !pass) {
+                alert("من فضلك أدخل الاسم والرقم السري معاً");
+                return;
+            }
+
+            let students = JSON.parse(localStorage.getItem('students') || '[]');
+            
+            if (students.find(s => s.name === name)) {
+                alert("هذا الاسم مسجل مسبقاً!");
+                return;
+            }
+
+            students.push({ name: name, pass: pass, cool: cool, sessions: [] });
+            localStorage.setItem('students', JSON.stringify(students));
+            
+            document.getElementById('studentName').value = '';
+            document.getElementById('studentPass').value = '';
+            document.getElementById('studentcool').value = '';
+            loadStudentsData();
+        }
+
+        // --- وظيفة تعديل عدد الحصص الجديدة ---
+        function editSessionCount(index) {
+            let students = JSON.parse(localStorage.getItem('students') || '[]');
+            const student = students[index];
+
+            // 1. طلب الرقم السري للتأكيد
+            const confirmPass = prompt(`لتعديل حصص الطالب (${student.name})، يرجى إدخال الرقم السري الخاص به:`);
+            
+            if (confirmPass === null) return; // إلغاء العملية
+
+            if (confirmPass === student.pass) {
+                // 2. طلب عدد الحصص الجديد
+                const newCount = prompt(`العدد الحالي: ${student.sessions.length}. أدخل عدد الحصص الجديد (بحد أقصى 24):`, student.sessions.length);
+                
+                if (newCount !== null) {
+                    const countInt = parseInt(newCount);
+                    if (isNaN(countInt) || countInt < 0 || countInt > 24) {
+                        alert("يرجى إدخال رقم صحيح بين 0 و 24");
+                    } else {
+                        // تعديل مصفوفة الحصص
+                        if (countInt > student.sessions.length) {
+                            // إضافة حصص وهمية إذا زاد العدد
+                            for (let i = student.sessions.length; i < countInt; i++) {
+                                student.sessions.push({
+                                    dayName: "تمت إضافتها",
+                                    fullDate: "بواسطة الأدمين",
+                                    fullTime: "--:--:--"
+                                });
+                            }
+                        } else {
+                            // حذف حصص إذا قل العدد
+                            student.sessions = student.sessions.slice(0, countInt);
+                        }
+
+                        localStorage.setItem('students', JSON.stringify(students));
+                        loadStudentsData();
+                        alert("تم تحديث عدد الحصص بنجاح!");
+                    }
+                }
+            } else {
+                alert("عذراً، الرقم السري غير صحيح. لا يمكنك التعديل.");
+            }
+        }
+
+        function deleteStudent(index) {
+            let students = JSON.parse(localStorage.getItem('students') || '[]');
+            const studentName = students[index].name;
+
+            if (confirm(`هل أنت متأكد من حذف الطالب (${studentName}) نهائياً؟`)) {
+                students.splice(index, 1);
+                localStorage.setItem('students', JSON.stringify(students));
+                loadStudentsData();
+            }
+        }
+
+        function loadStudentsData() {
+            const students = JSON.parse(localStorage.getItem('students') || '[]');
+            const tbody = document.getElementById('studentTableBody');
+            const noData = document.getElementById('noData');
+            
+            tbody.innerHTML = '';
+
+            if (students.length === 0) {
+                noData.style.display = 'block';
+                return;
+            } else {
+                noData.style.display = 'none';
+            }
+
+            students.forEach((student, index) => {
+                let sessionsList = student.sessions.map((s, i) => `
+                    <div class="session-tag">
+                        <b>حصة ${i+1}</b><br>
+                        ${s.dayName}<br>
+                        ${s.fullDate}<br>
+                        ${s.fullTime}
+                    </div>
+                `).join('');
+
+                const row = `
+                    <tr>
+                        <td><strong>${student.name}</strong></td>
+                        <td><code>${student.pass}</code></td>
+                        <td>
+                            <span class="editable-count" onclick="editSessionCount(${index})">
+                                ${student.sessions.length} / 24 📝
+                            </span>
+                        </td>
+                        <td style="text-align: right;">${sessionsList || '<span style="color:#bbb">لم يتم تسجيل حضور</span>'}</td>
+                        <td>${student.cool || '---'}</td>
+                        <td>
+                            <button class="btn-delete" onclick="deleteStudent(${index})">حذف نهائي 🗑️</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        window.onload = loadStudentsData;
+    </script>
+</body>
+</html>
